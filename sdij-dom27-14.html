@@ -968,6 +968,63 @@
             from { transform: translateX(0); opacity: 1; }
             to { transform: translateX(100%); opacity: 0; }
         }
+         /* 텍스트 보기 버튼 */
+        .text-view-btn {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 2px solid white;
+            padding: 8px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .text-view-btn:hover {
+            background: white;
+            color: #4f46e5;
+        }
+
+        /* 텍스트 뷰 컨테이너 */
+        .text-view-container {
+            display: none;
+            padding: 20px;
+            background: #f9fafb;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        .text-view-content {
+            font-family: 'Courier New', monospace;
+            font-size: 0.95rem;
+            line-height: 1.8;
+            color: #1f2937;
+            white-space: pre-wrap;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .copy-text-btn {
+            margin-top: 10px;
+            padding: 8px 16px;
+            background: #4f46e5;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .copy-text-btn:hover {
+            background: #4338ca;
+        }
     </style>
 </head>
 <body>
@@ -1238,13 +1295,18 @@
     </div>
 
     <!-- 학생 정보 모달 -->
-    <div class="modal" id="studentModal">
+<div class="modal" id="studentModal">
         <div class="modal-content">
             <div class="modal-header">
+                <button class="text-view-btn" onclick="toggleTextView(event)">◆텍스트로 보기</button>
                 <h2 id="modalTitle">학생 상세 정보</h2>
                 <button class="modal-close" onclick="closeModal()">&times;</button>
             </div>
             <div class="modal-body">
+                <div class="text-view-container" id="textViewContainer">
+                    <div class="text-view-content" id="textViewContent"></div>
+                    <button class="copy-text-btn" onclick="copyTextContent(event)">복사하기</button>
+                </div>
                 <div class="students-grid" id="modalStudentsGrid">
                     <!-- 학생 정보 카드들이 여기에 추가 -->
                 </div>
@@ -1824,7 +1886,7 @@ async function loadExitedStudentsData() {
         }
 
         // 통계 계산 (D열 상태 기준으로 수정)
-        function calculateStats() {
+                function calculateStats() {
             console.log('통계 계산 시작, 데이터 행 수:', sheetsData.length);
             
             if (!sheetsData || sheetsData.length <= 1) {
@@ -1835,7 +1897,8 @@ async function loadExitedStudentsData() {
                     female: { current: 0, out: 0, new: 0, moveOut: 0, moveIn: 0, absent: 0, exit: 0 },
                     buildings: {},
                     managers: {},
-                    areas: {}
+                    areas: {},
+                    labDetails: {}
                 };
             }
             
@@ -1848,20 +1911,21 @@ async function loadExitedStudentsData() {
                 libraryC: { current: 0, out: 0, new: 0, moveOut: 0, moveIn: 0, absent: 0, exit: 0 },
                 buildings: {},
                 managers: {},
-                areas: {}
+                areas: {},
+                labDetails: {}
             };
 
             // 각 동별로 초기화
-          Object.keys(buildingInfo).forEach(building => {
-    const isDefBuilding = ['D', 'E', 'F'].includes(building);
+Object.keys(buildingInfo).forEach(building => {
+    const floors = {};
+    buildingInfo[building].floors.forEach(f => { floors[f] = 0; });  // ← 동적으로 생성
     stats.buildings[building] = {
-        floors: isDefBuilding 
-            ? { '2': 0, '3': 0, '4': 0, '5': 0 }
-            : { '1': 0, '2': 0, '3': 0, '4': 0 },
+        floors: floors,
         total: 0,
         gender: buildingInfo[building].gender
     };
 });
+
             // 담당자별 통계 초기화
             Object.keys(managerInfo).forEach(manager => {
                 stats.managers[manager] = {
@@ -1911,9 +1975,7 @@ async function loadExitedStudentsData() {
                     continue;
                 }
 
-                processedCount++;
-
-                // 건물과 층 추출
+                              // 건물과 층 추출
                 const building = room.toString().charAt(0).toUpperCase();
                 const floor = room.toString().charAt(1);
 
@@ -1922,7 +1984,7 @@ async function loadExitedStudentsData() {
                     console.warn('알 수 없는 건물:', building, 'in room:', room);
                     continue;
                 }
-
+  processedCount++;
                 const buildingGender = buildingInfo[building].gender;
 
                 // 전체 통계 업데이트
@@ -1950,16 +2012,49 @@ async function loadExitedStudentsData() {
                 } else if (library === 'C') {
                     updateStatsByStatus(stats.libraryC, status);
                 }
+ // 라브 그룹별 통계 업데이트 (J열)
+try {
+    const rawLabGroup = row[9];
+    if (rawLabGroup !== undefined && rawLabGroup !== null && rawLabGroup !== '') {
+        const labGroup = rawLabGroup.toString().trim();
+        
+        if (labGroup.length > 0) {
+            // stats.labDetails가 없으면 초기화
+            if (!stats.labDetails) {
+                stats.labDetails = {};
+            }
+            
+            // 해당 라브 그룹이 없으면 초기화
+            if (!stats.labDetails[labGroup]) {
+                stats.labDetails[labGroup] = {
+                    current: 0,
+                    out: 0,
+                    new: 0,
+                    moveOut: 0,
+                    moveIn: 0,
+                    absent: 0,
+                    exit: 0,
+                    total: 0
+                };
+            }
+            
+            // 통계 업데이트
+            updateStatsByStatus(stats.labDetails[labGroup], status);
+            stats.labDetails[labGroup].total++;
+        }
+    }
+} catch (error) {
+    // J열 처리 중 오류는 무시하고 계속 진행
+    console.warn('라브 그룹 처리 오류 (스킵):', error.message, '행:', index);
+}
                 // 동별 통계 업데이트 (현재원만)
 if (stats.buildings[building] && ['정상', '신규', '이동+'].includes(status)) {
-    // D, E, F동은 실제 호실이 2~4층 범위이지만 5층으로 표시
-    const displayFloor = ['D', 'E', 'F'].includes(building) && floor === '4' ? '5' : floor;
-    const validFloors = ['D', 'E', 'F'].includes(building) 
-        ? ['2', '3', '4', '5'] 
-        : ['1', '2', '3', '4'];
-    
-    if (validFloors.includes(displayFloor)) {
-        stats.buildings[building].floors[displayFloor]++;
+    const validFloors = buildingInfo[building].floors;
+    if (validFloors.includes(floor)) {   // ← floors 배열로 체크
+        if (!stats.buildings[building].floors[floor]) {
+            stats.buildings[building].floors[floor] = 0;
+        }
+        stats.buildings[building].floors[floor]++;
         stats.buildings[building].total++;
     }
 }
@@ -1982,11 +2077,17 @@ if (stats.buildings[building] && ['정상', '신규', '이동+'].includes(status
 
             console.log('처리된 학생 수:', processedCount);
             console.log('계산된 통계:', stats);
-            
+           // stats.labDetails가 없으면 빈 객체로 초기화
+        if (!stats.labDetails) {
+            stats.labDetails = {};
+            console.warn('stats.labDetails가 없어서 빈 객체로 초기화함');
+        }
+        
+        console.log('라브 상세 데이터:', stats.labDetails);
             return stats;
         }
 
-        // 상태별 통계 업데이트 (수정된 로직)
+        // 상태별 통계 업데이트 
         function updateStatsByStatus(statObj, status) {
             switch (status) {
                 case '정상':
@@ -2014,8 +2115,9 @@ if (stats.buildings[building] && ['정상', '신규', '이동+'].includes(status
                     break;
                 default:
                     // 기본값 처리 (정상으로 간주)
-                    statObj.current++;
-                    break;
+                    console.warn('알 수 없는 상태값:', status);
+    break;
+                 
             }
         }
 
@@ -2079,6 +2181,158 @@ if (stats.buildings[building] && ['정상', '신규', '이동+'].includes(status
             document.getElementById('libraryCExit').textContent = stats.libraryC.exit;
         }
 
+// 라브 상세 통계 업데이트
+function updateLabDetailStats(stats) {
+    const labDetailGrid = document.getElementById('labDetailGrid');
+    
+    // 요소가 없으면 함수 종료
+    if (!labDetailGrid) {
+        console.warn('labDetailGrid 요소를 찾을 수 없습니다.');
+        return;
+    }
+    
+    labDetailGrid.innerHTML = '';
+    
+    // stats.labDetails가 없으면 빈 객체로 초기화
+    if (!stats || !stats.labDetails) {
+        console.warn('stats.labDetails가 없습니다. 라브 통계를 표시할 수 없습니다.');
+        labDetailGrid.innerHTML = '<div style="text-align: center; padding: 40px; color: #6b7280;">라브 그룹 데이터를 불러올 수 없습니다.</div>';
+        return;
+    }
+    
+    // A1~A8, B1~B6, C1~C8 순서로 정렬
+    const labOrder = [];
+    for (let i = 1; i <= 8; i++) labOrder.push(`A${i}`);
+    for (let i = 1; i <= 8; i++) labOrder.push(`B${i}`);
+    for (let i = 1; i <= 8; i++) labOrder.push(`C${i}`);
+    
+    labOrder.forEach(labGroup => {
+        // 데이터가 없으면 기본값 사용
+        const labData = stats.labDetails[labGroup] || {
+            current: 0,
+            out: 0,
+            new: 0,
+            moveOut: 0,
+            moveIn: 0,
+            absent: 0,
+            exit: 0,
+            total: 0
+        };
+        
+        // 학생이 없는 라브는 표시하지 않음 (선택사항 - 주석 처리하면 모두 표시)
+       if (labData.total === 0) return;
+        
+        const labType = labGroup.charAt(0);
+        const labClass = `lab-${labType.toLowerCase()}`;
+        
+        const card = document.createElement('div');
+        card.className = `lab-group-card ${labClass}`;
+        
+        card.innerHTML = `
+            <div class="lab-group-header">
+                <div class="lab-group-name">라브${labGroup}</div>
+            </div>
+            <div class="lab-stats-grid">
+                <div class="lab-stat-item current" onclick="showLabGroupStudents('${labGroup}', 'current')">
+                    <div class="lab-stat-number">${labData.current}</div>
+                    <div class="lab-stat-label">현재원</div>
+                </div>
+                <div class="lab-stat-item out" onclick="showLabGroupStudents('${labGroup}', 'out')">
+                    <div class="lab-stat-number">${labData.out}</div>
+                    <div class="lab-stat-label">외박</div>
+                </div>
+                <div class="lab-stat-item new" onclick="showLabGroupStudents('${labGroup}', 'new')">
+                    <div class="lab-stat-number">${labData.new}</div>
+                    <div class="lab-stat-label">신규</div>
+                </div>
+                <div class="lab-stat-item absent" onclick="showLabGroupStudents('${labGroup}', 'absent')">
+                    <div class="lab-stat-number">${labData.absent}</div>
+                    <div class="lab-stat-label">등미</div>
+                </div>
+            </div>
+            <div class="lab-stats-grid" style="margin-top: 8px;">
+                <div class="lab-stat-item move-out" onclick="showLabGroupStudents('${labGroup}', 'moveOut')">
+                    <div class="lab-stat-number">${labData.moveOut}</div>
+                    <div class="lab-stat-label">이동-</div>
+                </div>
+                <div class="lab-stat-item move-in" onclick="showLabGroupStudents('${labGroup}', 'moveIn')">
+                    <div class="lab-stat-number">${labData.moveIn}</div>
+                    <div class="lab-stat-label">이동+</div>
+                </div>
+                <div class="lab-stat-item exit" onclick="showLabGroupStudents('${labGroup}', 'exit')">
+                    <div class="lab-stat-number">${labData.exit}</div>
+                    <div class="lab-stat-label">퇴소</div>
+                </div>
+                <div class="lab-stat-item" onclick="showLabGroupStudents('${labGroup}', 'total')" style="background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white;">
+                    <div class="lab-stat-number" style="color: white;">${labData.total}</div>
+                    <div class="lab-stat-label" style="color: white;">전체</div>
+                </div>
+            </div>
+        `;
+        
+        labDetailGrid.appendChild(card);
+    });
+    
+    console.log('라브 상세 통계 업데이트 완료. 총', labDetailGrid.children.length, '개 카드 생성');
+}
+
+// 라브 그룹별 학생 보기
+function showLabGroupStudents(labGroup, statusType) {
+    const students = getStudentsByLabGroup(labGroup, statusType);
+    const statusText = getStatusText(statusType);
+    showStudentsModal(`라브${labGroup} ${statusText} 목록`, students);
+}
+
+// 라브 그룹별 학생 데이터 가져오기
+function getStudentsByLabGroup(labGroup, statusType) {
+    const students = [];
+    
+    sheetsData.forEach((row, index) => {
+        if (index === 0) return;
+        
+        const name = row[2];
+        const status = row[3] || '정상';
+        const group = row[9] || ''; // J열
+        
+        if (!name || name === '미배정' || group !== labGroup) return;
+        
+        // 상태별 필터링
+        let shouldInclude = false;
+        switch (statusType) {
+            case 'current':
+                shouldInclude = (status === '정상' || status === '신규' || status === '이동+');
+                break;
+            case 'out':
+                shouldInclude = (status === '외박');
+                break;
+            case 'new':
+                shouldInclude = (status === '신규');
+                break;
+            case 'moveOut':
+                shouldInclude = (status === '이동-');
+                break;
+            case 'moveIn':
+                shouldInclude = (status === '이동+');
+                break;
+            case 'absent':
+                shouldInclude = (status === '등미');
+                break;
+            case 'exit':
+                shouldInclude = (status === '퇴소');
+                break;
+            case 'total':
+                shouldInclude = true;
+                break;
+        }
+        
+        if (shouldInclude) {
+            students.push(row);
+        }
+    });
+    
+    return students;
+}        
+        
         // 라이브러리 + 상태별 학생 보기
         function showStudentsByLibrary(library, status) {
             const students = getStudentsByLibraryAndStatus(library, status);
@@ -2132,103 +2386,99 @@ if (stats.buildings[building] && ['정상', '신규', '이동+'].includes(status
         // 동별 통계 업데이트 함수 제거됨
 
         // 구역별 담당자 통계 업데이트 (24개 구역)
-        function updateAreaManagerStats(stats) {
-            const areaManagersGrid = document.getElementById('areaManagersGrid');
-            areaManagersGrid.innerHTML = '';
+       function updateAreaManagerStats(stats) {
+    const areaManagersGrid = document.getElementById('areaManagersGrid');
+    areaManagersGrid.innerHTML = '';
 
-            // 동별로 그룹화하여 표시
-            const buildings = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const buildings = ['A', 'B', 'C', 'D', 'E', 'F'];
+    
+    buildings.forEach(building => {
+        const buildingInfo_detail = buildingInfo[building];
+        const buildingGroup = document.createElement('div');
+        buildingGroup.className = 'building-group';
+        
+        const groupHeader = document.createElement('div');
+        groupHeader.className = 'building-group-header';
+        groupHeader.innerHTML = `
+            <div class="building-group-title">${building}동 (${buildingInfo_detail.type})</div>
+            <div class="building-group-subtitle">1층~4층 인원 현황</div>
+        `;
+        buildingGroup.appendChild(groupHeader);
+        
+        const floorsGrid = document.createElement('div');
+        floorsGrid.className = 'floors-grid';
+        floorsGrid.style.gridTemplateColumns = '1fr';
+        
+const floorList = buildingInfo[building].floors;  // ['1','2','3','4'] 또는 ['2','3','4','5']
+floorList.forEach(floor => {
+            const areaKey = `${building}동${floor}층`;
+            const manager = Object.keys(managerInfo).find(mgr => 
+                managerInfo[mgr].includes(areaKey)
+            );
+            const areaData = stats.areas[areaKey];
             
-            buildings.forEach(building => {
-                const buildingInfo_detail = buildingInfo[building];
+            if (manager && areaData) {
+                const areaCard = document.createElement('div');
+                areaCard.className = 'area-manager-card';
                 
-                // 동별 그룹 컨테이너 생성
-                const buildingGroup = document.createElement('div');
-                buildingGroup.className = 'building-group';
+                // 호실 그리드 HTML 생성 - 이 줄이 중요합니다!
+                const roomsGridHTML = createRoomsGrid(building, floor);
                 
-                // 동별 헤더
-                const groupHeader = document.createElement('div');
-                groupHeader.className = 'building-group-header';
-                groupHeader.innerHTML = `
-                    <div class="building-group-title">${building}동 (${buildingInfo_detail.type})</div>
-                    <div class="building-group-subtitle">1층~4층 인원 현황</div>
-                `;
-                buildingGroup.appendChild(groupHeader);
-                
-                // 층별 그리드 컨테이너
-                const floorsGrid = document.createElement('div');
-                floorsGrid.className = 'floors-grid';
-                
-                // 각 층별 카드 생성
-const floorStart = ['D', 'E', 'F'].includes(building) ? 2 : 1;
-const floorEnd = ['D', 'E', 'F'].includes(building) ? 5 : 4;
-
-for (let floor = floorStart; floor <= floorEnd; floor++) {
-    const areaKey = `${building}동${floor}층`;
-                    const manager = Object.keys(managerInfo).find(mgr => 
-                        managerInfo[mgr].includes(areaKey)
-                    );
-                    
-                    // 각 구역별 독립적인 통계 사용
-                    const areaData = stats.areas[areaKey];
-                    
-                    if (manager && areaData) {
-                        const areaCard = document.createElement('div');
-                        areaCard.className = 'area-manager-card';
-areaCard.innerHTML = `
+               areaCard.innerHTML = `
     <div class="area-manager-header">
         <div class="area-manager-name">${manager}</div>
         <div class="area-manager-zone" style="font-size: 1.8rem; font-weight: 800;">${building}동${floor}층</div>
     </div>
-                            <div class="area-stats-compact">
-                                <div class="area-stat-item current" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'current')">
-                                    <div class="area-stat-number">${areaData.current}</div>
-                                    <div class="area-stat-label">현재원</div>
-                                </div>
-                                <div class="area-stat-item out" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'out')">
-                                    <div class="area-stat-number">${areaData.out}</div>
-                                    <div class="area-stat-label">외박</div>
-                                </div>
-                                <div class="area-stat-item new" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'new')">
-                                    <div class="area-stat-number">${areaData.new}</div>
-                                    <div class="area-stat-label">신규</div>
-                                </div>
-                                <div class="area-stat-item absent" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'absent')">
-                                    <div class="area-stat-number">${areaData.absent}</div>
-                                    <div class="area-stat-label">등미</div>
-                                </div>
-                            </div>
-                            <div class="area-stats-compact">
-                                <div class="area-stat-item move-out" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'moveOut')">
-                                    <div class="area-stat-number">${areaData.moveOut}</div>
-                                    <div class="area-stat-label">이동-</div>
-                                </div>
-                                <div class="area-stat-item move-in" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'moveIn')">
-                                    <div class="area-stat-number">${areaData.moveIn}</div>
-                                    <div class="area-stat-label">이동+</div>
-                                </div>
-                                <div class="area-stat-item exit" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'exit')">
-                                    <div class="area-stat-number">${areaData.exit}</div>
-                                    <div class="area-stat-label">퇴소</div>
-                                </div>
-                                <div class="area-stat-item" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'total')">
-                                    <div class="area-stat-number">${areaData.total}</div>
-                                    <div class="area-stat-label">전체</div>
-                                </div>
-                            </div>
-                            <div class="area-total-summary">
-                                총 ${areaData.total}명 담당
-                            </div>
-                        `;
-                        floorsGrid.appendChild(areaCard);
-                    }
-                }
-                
-                buildingGroup.appendChild(floorsGrid);
-                areaManagersGrid.appendChild(buildingGroup);
-            });
-        }
-
+                    <div class="area-stats-compact">
+                        <div class="area-stat-item current" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'current')">
+                            <div class="area-stat-number">${areaData.current}</div>
+                            <div class="area-stat-label">현재원</div>
+                        </div>
+                        <div class="area-stat-item out" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'out')">
+                            <div class="area-stat-number">${areaData.out}</div>
+                            <div class="area-stat-label">외박</div>
+                        </div>
+                        <div class="area-stat-item new" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'new')">
+                            <div class="area-stat-number">${areaData.new}</div>
+                            <div class="area-stat-label">신규</div>
+                        </div>
+                        <div class="area-stat-item absent" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'absent')">
+                            <div class="area-stat-number">${areaData.absent}</div>
+                            <div class="area-stat-label">등미</div>
+                        </div>
+                    </div>
+                    <div class="area-stats-compact">
+                        <div class="area-stat-item move-out" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'moveOut')">
+                            <div class="area-stat-number">${areaData.moveOut}</div>
+                            <div class="area-stat-label">이동-</div>
+                        </div>
+                        <div class="area-stat-item move-in" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'moveIn')">
+                            <div class="area-stat-number">${areaData.moveIn}</div>
+                            <div class="area-stat-label">이동+</div>
+                        </div>
+                        <div class="area-stat-item exit" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'exit')">
+                            <div class="area-stat-number">${areaData.exit}</div>
+                            <div class="area-stat-label">퇴소</div>
+                        </div>
+                        <div class="area-stat-item" onclick="showAreaManagerStudents('${manager}', '${areaKey}', 'total')">
+                            <div class="area-stat-number">${areaData.total}</div>
+                            <div class="area-stat-label">전체</div>
+                        </div>
+                    </div>
+                    ${roomsGridHTML}
+                    <div class="area-total-summary">
+                        총 ${areaData.total}명 담당
+                    </div>
+                `;
+                floorsGrid.appendChild(areaCard);
+            }
+        });
+        
+        buildingGroup.appendChild(floorsGrid);
+        areaManagersGrid.appendChild(buildingGroup);
+    });
+}
+        
         // 구역별 담당자 학생 보기
         function showAreaManagerStudents(manager, areaKey, statusType) {
             const students = getStudentsByAreaManager(manager, areaKey, statusType);
@@ -2258,8 +2508,7 @@ areaCard.innerHTML = `
                 const roomFloor = room.toString().charAt(1);
                 
 // D, E, F동 5층은 실제 호실 4층(4XX)과 매칭
-const matchFloor = (['D', 'E', 'F'].includes(building) && floor === '5') ? '4' : floor;
-if (roomBuilding !== building || roomFloor !== matchFloor) return;
+if (roomBuilding !== building || roomFloor !== floor) return;
                 
                 // 상태별 필터링
                 let shouldInclude = false;
@@ -2914,10 +3163,95 @@ function showExitedStudentDetail(exitedDataStr) {
         }
 
         // 모달 닫기
+                // 모달 닫기
         function closeModal() {
             document.getElementById('studentModal').style.display = 'none';
+
+            // 텍스트 뷰 초기화
+            const textViewContainer = document.getElementById('textViewContainer');
+            const studentsGrid = document.getElementById('modalStudentsGrid');
+            textViewContainer.style.display = 'none';
+            studentsGrid.style.display = 'grid';
+
+            // 버튼 텍스트 초기화
+            const textViewBtn = document.querySelector('.text-view-btn');
+            if (textViewBtn) {
+                textViewBtn.textContent = '◆텍스트로 보기';
+            }
+        }
+         // 텍스트 보기 토글
+        function toggleTextView(event) {
+            event.stopPropagation();
+            const textViewContainer = document.getElementById('textViewContainer');
+            const studentsGrid = document.getElementById('modalStudentsGrid');
+            const btn = event.target;
+            
+            if (textViewContainer.style.display === 'none' || !textViewContainer.style.display) {
+                // 텍스트 뷰로 전환
+                const textContent = generateTextViewContent();
+                document.getElementById('textViewContent').textContent = textContent;
+                textViewContainer.style.display = 'block';
+                studentsGrid.style.display = 'none';
+                btn.textContent = '카드로 보기';
+            } else {
+                // 카드 뷰로 전환
+                textViewContainer.style.display = 'none';
+                studentsGrid.style.display = 'grid';
+                btn.textContent = '텍스트로 보기';
+            }
         }
 
+        // 텍스트 내용 생성
+        function generateTextViewContent() {
+            const modalStudentsGrid = document.getElementById('modalStudentsGrid');
+            const studentCards = modalStudentsGrid.querySelectorAll('.student-info-card');
+            
+            let textContent = '';
+            
+            studentCards.forEach((card, index) => {
+                // 각 카드에서 필요한 정보 추출
+                const detailItems = card.querySelectorAll('.detail-item');
+                let room = '', name = '', librarySeat = '', group = '', gender = '';
+                
+                detailItems.forEach(item => {
+                    const label = item.querySelector('.detail-label')?.textContent;
+                    const value = item.querySelector('.detail-value')?.textContent;
+                    
+                    if (label === '이름') name = value;
+                    else if (label === '라이브러리 좌석') librarySeat = value;
+                    else if (label === '그룹') group = value;
+                    else if (label === '성별') gender = value;
+                });
+                
+                // 기숙사 번호는 student-room에서 추출
+                room = card.querySelector('.student-room')?.textContent || '';
+                
+                // 한 줄로 조합
+                textContent += `${room}, ${name}, ${librarySeat}, ${group}, ${gender}\n`;
+            });
+            
+            return textContent.trim();
+        }
+
+       
+// 텍스트 내용 복사
+        function copyTextContent(event) {  // ✅ event 매개변수 추가
+            const textContent = document.getElementById('textViewContent').textContent;
+            
+            navigator.clipboard.writeText(textContent).then(() => {
+                const btn = event.target;  // ✅ 이제 정상 작동
+                const originalText = btn.textContent;
+                btn.textContent = '✅ 복사완료!';
+                btn.style.background = '#10b981';
+                
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                    btn.style.background = '#4f46e5';
+                }, 2000);
+            }).catch(err => {
+                alert('복사 실패: ' + err);
+            });
+        }
         // 모달 외부 클릭 시 닫기
         window.addEventListener('click', function(e) {
             const modal = document.getElementById('studentModal');
@@ -2925,6 +3259,7 @@ function showExitedStudentDetail(exitedDataStr) {
                 closeModal();
             }
         });
+       
 
         // 로딩 표시/숨김
         function showLoading(show) {
@@ -2938,7 +3273,152 @@ function showExitedStudentDetail(exitedDataStr) {
 
         // 5분마다 자동 새로고침
         setInterval(refreshData, 300 * 60 * 1000);
-    </script>
+
+// 호실 그리드 생성 함수
+function createRoomsGrid(building, floor) {
+    const rooms = getRoomsForFloor(building, floor);
+    const tripleFloors = { 'A':'4', 'B':'4', 'C':'4', 'D':'5', 'E':'5', 'F':'5' };
+    const isTripleRoom = (floor.toString() === tripleFloors[building]);
+    const floorLabel = isTripleRoom ? `${floor}층 (3인실)` : `${floor}층`;
+    
+    let html = `<div style="margin-top: 15px; padding: 15px; background: #f9fafb; border-radius: 12px;">
+        <div style="font-weight: 600; color: #374151; margin-bottom: 12px; text-align: center; font-size: 0.95rem;">
+            ${floorLabel} - 총 ${rooms.length}개 호실
+        </div>
+        <div class="rooms-grid">`;
+    
+    rooms.forEach(roomNum => {
+        const roomId = `${building}${roomNum}`;
+        const status = getRoomStatus(roomId);
+        html += `<div class="room-cell ${status.class}" onclick="showRoomDetail('${roomId}')" title="${status.tooltip}">${roomNum}</div>`;
+    });
+    
+   // html += `</div><div class="rooms-legend">
+   //     <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #10b981, #059669);"></div><span>정상</span></div>
+   //     <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #3b82f6, #2563eb);"></div><span>외박</span></div>
+  //      <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed);"></div><span>신규</span></div>
+  //      <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #f59e0b, #d97706);"></div><span>이동</span></div>
+  //      <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #ef4444, #dc2626);"></div><span>퇴소</span></div>
+  //      <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #6b7280, #4b5563);"></div><span>등미</span></div>
+  //      <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #f3f4f6, #e5e7eb);"></div><span>미배정</span></div>
+  //  </div></div>`;
+  html += `</div></div>`;    
+    return html;
+}
+
+// 층별 호실 번호 가져오기
+function getRoomsForFloor(building, floor) {
+    const roomRanges = {
+        'A': { '1': {start: 101, end: 160}, '2': {start: 201, end: 262}, '3': {start: 301, end: 362}, '4': {start: 401, end: 432} },
+        'B': { '1': {start: 101, end: 140}, '2': {start: 201, end: 241}, '3': {start: 301, end: 341}, '4': {start: 401, end: 421} },
+        'C': { '1': {start: 101, end: 161}, '2': {start: 201, end: 262}, '3': {start: 301, end: 362}, '4': {start: 401, end: 432} },
+        'D': { '2': {start: 201, end: 244}, '3': {start: 301, end: 345}, '4': {start: 401, end: 445}, '5': {start: 501, end: 523} },
+        'E': { '2': {start: 201, end: 276}, '3': {start: 301, end: 378}, '4': {start: 401, end: 478}, '5': {start: 501, end: 540} },
+        'F': { '2': {start: 201, end: 232}, '3': {start: 301, end: 333}, '4': {start: 401, end: 433}, '5': {start: 501, end: 517} }
+    };
+    
+    const range = roomRanges[building]?.[floor.toString()];
+    if (!range) return [];
+    
+    const rooms = [];
+    for (let i = range.start; i <= range.end; i++) {
+        rooms.push(i.toString());
+    }
+    return rooms;
+}
+
+
+function getRoomStatus(roomId) {
+    const students = sheetsData.filter((row, idx) => {
+        if (idx === 0) return false; // 헤더 제외
+        const room = row[1];
+        const name = row[2];
+        // 호실이 일치하고, 이름이 있고, "미배정"이 아닌 경우만
+        return room === roomId && name && name.trim() !== '' && name !== '미배정';
+    });
+    
+    // 빈 호실 - 미배정 (회색)
+    if (students.length === 0) {
+        return { class: 'room-empty', tooltip: '미배정' };
+    }
+    
+    // 3인실 여부 확인 (4층)
+    const tripleFloors = { 'A':'4', 'B':'4', 'C':'4', 'D':'5', 'E':'5', 'F':'5' };
+    const building = roomId.charAt(0);
+    const floor = roomId.charAt(1);        // ← 한 번만 선언
+    const isTripleRoom = (floor === tripleFloors[building]);
+    
+    if (isTripleRoom) {
+        // 3인실 처리
+        const statuses = students.map(s => s[3] || '정상');
+        
+        // 현재 재실 중인 학생 수 (정상, 신규, 이동+ 포함)
+        const presentCount = statuses.filter(s => s === '정상' || s === '신규' || s === '이동+').length;
+        
+        // 우선순위가 높은 상태 확인
+        let priorityStatus = null;
+        if (statuses.includes('퇴소')) priorityStatus = 'exit';
+        else if (statuses.includes('외박')) priorityStatus = 'out';
+        else if (statuses.includes('이동-') || statuses.includes('이동+')) priorityStatus = 'move';
+        
+        // 3명 전부 정상
+        if (presentCount === 3 && !priorityStatus) {
+            return { class: 'room-normal', tooltip: '3명 재실' };
+        }
+        
+        // 3명 전부 비어있거나 나간 경우
+        if (presentCount === 0) {
+            if (priorityStatus === 'exit') return { class: 'room-exit-full', tooltip: '3명 퇴소' };
+            if (priorityStatus === 'out') return { class: 'room-out-full', tooltip: '3명 외박' };
+            if (priorityStatus === 'move') return { class: 'room-move-full', tooltip: '3명 이동' };
+            return { class: 'room-empty', tooltip: '3명 미배정' };
+        }
+        
+        // 1-2명만 재실 (부분 상태)
+        if (presentCount === 1) {
+            if (priorityStatus === 'exit') return { class: 'room-exit-partial', tooltip: `1명 재실, ${statuses.filter(s => s === '퇴소').length}명 퇴소` };
+            if (priorityStatus === 'out') return { class: 'room-out-partial', tooltip: `1명 재실, ${statuses.filter(s => s === '외박').length}명 외박` };
+            if (priorityStatus === 'move') return { class: 'room-move-partial', tooltip: `1명 재실, 이동 있음` };
+            return { class: 'room-partial-empty', tooltip: '1명 재실, 2명 미배정' };
+        }
+        
+        if (presentCount === 2) {
+            if (priorityStatus === 'exit') return { class: 'room-exit-partial', tooltip: `2명 재실, ${statuses.filter(s => s === '퇴소').length}명 퇴소` };
+            if (priorityStatus === 'out') return { class: 'room-out-partial', tooltip: `2명 재실, ${statuses.filter(s => s === '외박').length}명 외박` };
+            if (priorityStatus === 'move') return { class: 'room-move-partial', tooltip: `2명 재실, 이동 있음` };
+            return { class: 'room-partial-empty', tooltip: '2명 재실, 1명 미배정' };
+        }
+        
+        return { class: 'room-normal', tooltip: `${presentCount}명 재실` };
+    }
+    
+    // 일반 호실 (1인실) - 학생 상태에 따라 색상 결정
+    const statuses = students.map(s => s[3] || '정상');
+    const status = statuses[0]; // 1인실은 학생 1명
+    
+    // 1인실 상태별 색상
+    if (status === '퇴소') return { class: 'room-exit', tooltip: '퇴소' };
+    if (status === '외박') return { class: 'room-out', tooltip: '외박' };
+    if (status === '이동-' || status === '이동+') return { class: 'room-move', tooltip: '이동' };
+    if (status === '등미') return { class: 'room-absent', tooltip: '등미' };
+    
+    // 정상, 신규
+    return { class: 'room-normal', tooltip: status === '신규' ? '신규' : '정상' };
+}
+    
+
+// 호실 상세 정보 표시
+function showRoomDetail(roomId) {
+    const students = sheetsData.filter((row, idx) => idx > 0 && row[1] === roomId);
+    if (students.length === 0) {
+        showStudentsModal(`${roomId}호 정보`, [], null, true);
+    } else {
+        showStudentsModal(`${roomId}호 학생 정보`, students);
+    }
+}
+
+        
+    
     </script>
     
     <!-- 개발자 도구 방지 코드 -->
