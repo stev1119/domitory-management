@@ -529,8 +529,210 @@
     pointer-events: none;
    
 }
-      
+   /* 호실 그리드 스타일 */
+.rooms-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    gap: 8px;
+}
 
+.room-cell {
+    padding: 10px 6px;
+    text-align: center;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.room-cell:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+   /* 호실 상태별 색상 */
+.room-normal {
+    background: white;
+    color: #1f2937;
+    border-color: #d1d5db;
+}
+
+.room-out {
+    background: #3b82f6;
+    color: white;
+    border-color: #2563eb;
+}
+
+.room-move {
+    background: #fbbf24;
+    color: #78350f;
+    border-color: #f59e0b;
+}
+
+.room-exit {
+    background: #ef4444;
+    color: white;
+    border-color: #dc2626;
+}
+
+.room-empty {
+    background: #9ca3af;
+    color: white;
+    border-color: #6b7280;
+}
+
+.room-absent {
+    background: white;
+    color: #1f2937;
+    border-color: #d1d5db;
+}
+
+/* 3인실 전체 상태 */
+.room-out-full {
+    background: #3b82f6;
+    color: white;
+    border-color: #2563eb;
+}
+
+.room-move-full {
+    background: #fbbf24;
+    color: #78350f;
+    border-color: #f59e0b;
+}
+
+.room-exit-full {
+    background: #ef4444;
+    color: white;
+    border-color: #dc2626;
+}
+
+/* 3인실 부분 상태 (그라데이션) */
+.room-out-partial {
+    background: linear-gradient(135deg, white 0%, white 50%, #3b82f6 50%, #3b82f6 100%);
+    color: #1f2937;
+    border-color: #2563eb;
+    font-weight: 700;
+}
+
+.room-move-partial {
+    background: linear-gradient(135deg, white 0%, white 50%, #fbbf24 50%, #fbbf24 100%);
+    color: #1f2937;
+    border-color: #f59e0b;
+    font-weight: 700;
+}
+
+.room-exit-partial {
+    background: linear-gradient(135deg, white 0%, white 50%, #ef4444 50%, #ef4444 100%);
+    color: #1f2937;
+    border-color: #dc2626;
+    font-weight: 700;
+}
+
+.room-partial-empty {
+    background: linear-gradient(135deg, white 0%, white 50%, #9ca3af 50%, #9ca3af 100%);
+    color: #1f2937;
+    border-color: #6b7280;
+    font-weight: 700;
+}     
+/* 라브 상세 통계 */
+.lab-detail-stats {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 20px;
+    padding: 30px;
+    margin-bottom: 30px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+}
+
+.lab-detail-stats h3 {
+    text-align: center;
+    font-size: 1.6rem;
+    margin-bottom: 25px;
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.lab-groups-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+}
+
+.lab-group-card {
+    background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+    border-radius: 15px;
+    padding: 20px;
+    border-left: 5px solid #6366f1;
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.lab-group-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+}
+
+.lab-group-card.lab-a { border-left-color: #f59e0b; }
+.lab-group-card.lab-b { border-left-color: #10b981; }
+.lab-group-card.lab-c { border-left-color: #8b5cf6; }
+
+.lab-group-header {
+    text-align: center;
+    margin-bottom: 15px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #e5e7eb;
+}
+
+.lab-group-name {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+.lab-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.lab-stat-item {
+    background: white;
+    border-radius: 8px;
+    padding: 10px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.lab-stat-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.lab-stat-item.current { border-color: #10b981; }
+.lab-stat-item.out { border-color: #f59e0b; }
+.lab-stat-item.new { border-color: #3b82f6; }
+.lab-stat-item.absent { border-color: #6b7280; }
+.lab-stat-item.move-out { border-color: #ef4444; }
+.lab-stat-item.move-in { border-color: #8b5cf6; }
+.lab-stat-item.exit { border-color: #dc2626; }
+
+.lab-stat-number {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #1f2937;
+    margin-bottom: 3px;
+}
+
+.lab-stat-label {
+    font-size: 0.75rem;
+    color: #6b7280;
+    font-weight: 500;
+}
         /* 학생 정보 모달 */
         .modal {
             display: none;
@@ -802,7 +1004,7 @@
     </label>
 </div>
         <!-- 전체 통계 -->
-        <div class="total-stats" id="totalStats"style="display: none;">
+        <div class="total-stats" id="totalStats">
             <div class="stat-card total" onclick="showStudentsByStatus('total')">
                 <h3>총 현재원</h3>
                 <div class="number" id="totalCurrent">0</div>
@@ -836,7 +1038,7 @@
         </div>
 
         <!-- 성별 통계 -->
-        <div class="gender-stats"style="display: none;">
+        <div class="gender-stats">
             <div class="gender-section male">
                 <h3>남학생 현황</h3>
                 <div class="gender-cards" id="maleStats">
@@ -870,7 +1072,7 @@
                     </div>
                 </div>
             </div>
-            <div class="gender-section female" style="display: none;">
+            <div class="gender-section female">
                 <h3>여학생 현황</h3>
                 <div class="gender-cards" id="femaleStats">
                     <div class="gender-card" onclick="showStudentsByGender('female', 'total')">
@@ -905,7 +1107,7 @@
             </div>
         </div>
 <!-- 라이브러리별 통계 -->
-        <div class="gender-stats" style="display: none;">
+        <div class="gender-stats">
             <div class="gender-section" style="border-left: 5px solid #f59e0b;">
                 <h3>A라이브러리 현황</h3>
                 <div class="gender-cards" id="libraryAStats">
@@ -975,10 +1177,10 @@
         </div>
 
         <!-- C라이브러리 통계 (전체 너비) -->
-        <div class="gender-stats" " style="display: none;">
-            <div class="gender-section" style="border-left: 5px solid #8b5cf6;"style="display: none;">
+        <div class="gender-stats" style="grid-template-columns: 1fr;">
+            <div class="gender-section" style="border-left: 5px solid #8b5cf6;">
                 <h3>C라이브러리 현황</h3>
-                <div class="gender-cards" id="libraryCStats"style="display: none;">
+                <div class="gender-cards" id="libraryCStats">
                     <div class="gender-card" onclick="showStudentsByLibrary('C', 'total')">
                         <div class="number" id="libraryCCurrent">0</div>
                         <div class="label">현재원</div>
@@ -1010,8 +1212,15 @@
                 </div>
             </div>
         </div>
+<!-- 라브 상세 통계 (A1~C8) -->
+<div class="lab-detail-stats">
+    <h3> 라이브러리 상세 현황 (A1~C8)</h3>
+    <div class="lab-groups-grid" id="labDetailGrid"></div>
+</div>
+
+        
         <!-- 구역별 담당자 현황 (24개 구역) -->
-        <div class="manager-stats"style="display: none;">
+        <div class="manager-stats">
             <h3>각 동,층별 인원 현황 </h3>
             <div class="area-info-summary">
                 <p>A동~F동까지 각 층별 담당자 및 현황</p>
