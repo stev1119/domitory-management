@@ -1923,7 +1923,7 @@ async function loadNewExitedData() {
 
         newExitedData.push({
             학생ID: id,
-            이름: g(row, 'C'),          // 이름이 C열이 맞는지 확인 필요
+            이름: g(row, 'C'),
             학부모번호: g(row, 'D'),
             학생번호: g(row, 'E'),
             카드번호: g(row, 'F'),
@@ -2757,7 +2757,7 @@ function performSearch(query) {
 
     console.log('기존 시트 검색 결과:', results.length);
 
-    // 1.5 퇴소생(AC) 시트 검색 (기존 퇴소생 검색과 동일한 방식)
+    // 1.5 퇴소생(AC) 시트 검색 (학생ID = 이름+식별번호)
     if (includeExited && newExitedData.length > 0) {
         const foundNames = new Set(results.map(r => r.name));
         const queryDigits = query.replace(/\D/g, '');
@@ -3055,7 +3055,7 @@ function showNewExitedDetail(idx) {
 
     document.getElementById('modalTitle').textContent = `🚪 퇴소생 정보 - ${st.학생ID}`;
 
-    const detailsHtml = Object.keys(st).filter(k => st[k]).map(k => `
+       const detailsHtml = Object.keys(st).filter(k => st[k] && !k.startsWith('_')).map(k => `
         <div class="detail-item">
             <div class="detail-label">${k}</div>
             <div class="detail-value">${st[k]}</div>
