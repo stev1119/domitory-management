@@ -1055,10 +1055,21 @@
             </div>
         </div>
 <div style="text-align: center; margin-top: 15px;">
-    <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 1rem; color: #f5f5f5; font-weight: 700;">
-        <input type="checkbox" id="extendedSearchCheckbox" style="width: 22px; height: 22px; cursor: pointer;">
-        <span>🔍 확장 검색 (클릭후 검색어 입력시 : 기숙사이동이력 ★퇴원생 검색: 클릭후,이름 또는 숫자4자리(휴대폰)입력)</span>
-    </label>
+    <button type="button" id="exitedToggleBtn" onclick="toggleExitedMode()"
+        style="padding: 12px 24px; border-radius: 30px; border: 2px solid white;
+               background: rgba(255,255,255,0.15); color: #f5f5f5; font-size: 1rem;
+               font-weight: 700; cursor: pointer; margin: 4px; transition: all 0.2s;">
+        🚪 퇴소생 포함 : OFF
+    </button>
+    <button type="button" id="hideCounselBtn" onclick="toggleHideCounsel()"
+        style="padding: 12px 24px; border-radius: 30px; border: 2px solid white;
+               background: rgba(255,255,255,0.15); color: #f5f5f5; font-size: 1rem;
+               font-weight: 700; cursor: pointer; margin: 4px; transition: all 0.2s;">
+        🔒 상담·건강·규칙 제외 : OFF
+    </button>
+    <div style="margin-top: 8px; color: #e5e7eb; font-size: 0.85rem;">
+        퇴소생 검색: 이름 또는 휴대폰 숫자 4자리 입력
+    </div>
 </div>
         <!-- 전체 통계 -->
         <div class="total-stats" id="totalStats">
@@ -1319,6 +1330,9 @@
 let sheetsData = [];
 let afSheetData = [];
 let exitedStudentsData = [];  // 퇴소학생 데이터 추가
+let newExitedData = [];       // 새 퇴소생 시트(AC) 데이터
+let includeExited = false;    // 퇴소생 포함 여부
+let hideCounsel = false;      // 상담·건강·규칙 제외 여부
 let reportData = {};
 let searchTimeout;
 
@@ -1387,6 +1401,7 @@ let searchTimeout;
 await loadAFSheetData();
                 // 퇴소학생 데이터 로드 (확장 검색용)
 await loadExitedStudentsData();
+await loadNewExitedData();
                 if (!sheetsLoaded) {
                     throw new Error('시트 데이터 로드 실패');
                 }
@@ -2547,6 +2562,26 @@ if (roomBuilding !== building || roomFloor !== floor) return;
             return students;
         }
 
+        // 퇴소생 포함 토글
+function toggleExitedMode() {
+    includeExited = !includeExited;
+    const btn = document.getElementById('exitedToggleBtn');
+    btn.textContent = includeExited ? '🚪 퇴소생 포함 : ON' : '🚪 퇴소생 포함 : OFF';
+    btn.style.background = includeExited ? 'rgba(245,158,11,0.85)' : 'rgba(255,255,255,0.15)';
+
+    const q = document.getElementById('searchInput').value.trim();
+    if (q.length >= 1) performSearch(q);
+}
+
+// 상담·건강·규칙 제외 토글
+function toggleHideCounsel() {
+    hideCounsel = !hideCounsel;
+    const btn = document.getElementById('hideCounselBtn');
+    btn.textContent = hideCounsel ? '🔒 상담·건강·규칙 제외 : ON' : '🔒 상담·건강·규칙 제외 : OFF';
+    btn.style.background = hideCounsel ? 'rgba(239,68,68,0.85)' : 'rgba(255,255,255,0.15)';
+}
+
+        
         // 검색 기능
         function setupEventListeners() {
             const searchInput = document.getElementById('searchInput');
@@ -2581,7 +2616,7 @@ if (roomBuilding !== building || roomFloor !== floor) return;
 // 실시간 검색 수행 (수정: AF시트 직접 검색 추가)
 function performSearch(query) {
     const searchResults = document.getElementById('searchResults');
-    const extendedSearch = document.getElementById('extendedSearchCheckbox').checked;
+        const extendedSearch = includeExited;
     const results = [];
     const lowerQuery = query.toLowerCase();
 
@@ -2633,6 +2668,34 @@ function performSearch(query) {
 
     console.log('기존 시트 검색 결과:', results.length);
 
+    // 1.5 퇴소생(AC) 시트 검색 (기존 퇴소생 검색과 동일한 방식)
+    if (includeExited && newExitedData.length > 0) {
+        const foundNames = new Set(results.map(r => r.name));
+        const queryDigits = query.replace(/\D/g, '');
+
+        newExitedData.forEach((st, idx) => {
+            const nameMatch = st.학생ID.toLowerCase().includes(lowerQuery);
+            const phoneMatch = queryDigits.length >= 3 && (
+                st.학생번호.replace(/\D/g, '').includes(queryDigits) ||
+                st.학부모번호.replace(/\D/g, '').includes(queryDigits)
+            );
+
+            if ((nameMatch || phoneMatch) && !foundNames.has(st.학생ID)) {
+                results.push({
+                    room: '퇴소학생',
+                    name: st.학생ID,
+                    status: '퇴소',
+                    rowData: null,
+                    rowIndex: -3,
+                    additionalNotes: [],
+                    source: 'newExited',
+                    newExitedIdx: idx
+                });
+                foundNames.add(st.학생ID);
+            }
+        });
+    }
+    
     // 2. 확장 검색: 퇴소학생 시트에서 검색 (AF보다 먼저)
     if (extendedSearch && exitedStudentsData.length > 0) {
         console.log('퇴소학생 검색 시작, 데이터 수:', exitedStudentsData.length);
@@ -2724,6 +2787,20 @@ function displaySearchResults(results, extendedSearch) {
     } else {
         searchResults.innerHTML = results.map((result) => {
             console.log('결과 표시:', result.name, 'source:', result.source);
+
+                if (result.source === 'newExited') {
+                const st = newExitedData[result.newExitedIdx];
+                return `
+                    <div class="search-result-item" style="background: #fee2e2; border-left: 4px solid #dc2626;" onclick="showNewExitedDetail(${result.newExitedIdx})">
+                        <div class="result-room" style="color: #dc2626; font-weight: 700;">🚪 퇴소 학생 정보</div>
+                        <div class="result-name" style="font-size: 1.1rem; font-weight: 600; color: #7f1d1d;">${result.name}</div>
+                        <div class="result-status" style="color: #991b1b; margin-top: 5px;">상태: 퇴소${st && st.퇴원일 ? ' (퇴원일: ' + st.퇴원일 + ')' : ''}</div>
+                        <div style="margin-top: 8px; padding: 6px 10px; background: white; border-radius: 6px; font-size: 0.85rem; color: #991b1b;">
+                            ⚠️ 퇴소한 학생의 기록입니다. 클릭하여 상세정보 확인
+                        </div>
+                    </div>
+                `;
+            }        
             
             // 퇴소학생 시트에만 있는 데이터인 경우
             if (result.source === 'exited') {
@@ -2882,6 +2959,35 @@ function showExitedStudentDetail(exitedDataStr) {
         alert('퇴소학생 정보를 표시하는 중 오류가 발생했습니다.');
     }
 }
+
+function showNewExitedDetail(idx) {
+    const st = newExitedData[idx];
+    if (!st) return;
+
+    document.getElementById('modalTitle').textContent = `🚪 퇴소생 정보 - ${st.학생ID}`;
+
+    const detailsHtml = Object.keys(st).filter(k => st[k]).map(k => `
+        <div class="detail-item">
+            <div class="detail-label">${k}</div>
+            <div class="detail-value">${st[k]}</div>
+        </div>`).join('');
+
+    document.getElementById('modalStudentsGrid').innerHTML = `
+        <div class="student-info-card" style="border-left-color:#dc2626;">
+            <div class="student-info-header">
+                <div class="student-room">🚪 퇴소생</div>
+                <div class="student-status status-exit">퇴소</div>
+            </div>
+            <div class="student-details">${detailsHtml}</div>
+        </div>`;
+
+    document.getElementById('studentModal').style.display = 'block';
+    document.getElementById('searchResults').style.display = 'none';
+}
+
+
+
+        
         // 상태별 학생 데이터 가져오기
         function getStudentsByStatus(status) {
             const students = [];
@@ -3097,12 +3203,18 @@ function showExitedStudentDetail(exitedDataStr) {
         </div>`).join('');
 
     // 4개 칸 정의 (weight = 폭 비율, 발생 많은 순)
-    const sections = [
+    const allSections = [
         { cls: 'counsel', title: '상담내역',       color: '#2563eb', data: counselData, weight: 5 },
         { cls: 'rule',    title: '기숙사 규칙 위반', color: '#dc2626', data: ruleData,    weight: 3 },
         { cls: 'move',    title: '호실이동내역',     color: '#b45309', data: moveData,    weight: 2 },
         { cls: 'health',  title: '건강관련',         color: '#059669', data: healthData,  weight: 2 }
-    ].filter(s => s.data.length > 0);   // ★ 내용 있는 칸만
+    ];
+
+    // 제외 버튼이 ON이면 호실이동내역만 남김
+    const sections = (hideCounsel
+        ? allSections.filter(s => s.cls === 'move')
+        : allSections
+    ).filter(s => s.data.length > 0);
 
     const gridCols = sections.map(s => `minmax(0, ${s.weight}fr)`).join(' ');
 
