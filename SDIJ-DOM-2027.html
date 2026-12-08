@@ -1932,7 +1932,8 @@ async function loadNewExitedData() {
             생년월일: g(row, 'K'),
             지역: g(row, 'L'),
             출신고교: g(row, 'M'),
-            반: g(row, 'N'),            // 반의 실제 열 문자로 변경 필요
+            유형: g(row, 'N'),
+            반: g(row, 'O'),            // 반의 실제 열 문자로 변경 필요
             입소일: g(row, 'U'),
             퇴원일: g(row, 'V'),
             '1차등원일': g(row, 'W'),
@@ -2725,16 +2726,23 @@ function performSearch(query) {
         const parentPhone = row[6] || '';
         const qColumn = row[16] || '';
 
-        const searchFields = [
-            room.toLowerCase(),
-            name.toLowerCase(),
-            librarySeats.toLowerCase(),
-            phone,
-            parentPhone,
-            qColumn.toLowerCase()
-        ].join(' ');
+        const isTextQuery = !/\d/.test(query);   // 숫자가 없는 검색어 = 이름 검색
+        const searchFields = (isTextQuery
+            ? [name.toLowerCase()]
+            : [room.toLowerCase(), name.toLowerCase(), librarySeats.toLowerCase(), phone, parentPhone, qColumn.toLowerCase()]
+        ).join(' ');
 
-        if (searchFields.includes(lowerQuery) && name && name !== '미배정') {
+                // 좌석 형식 검색어(A-1, B-23 등)면 좌석번호 완전 일치만 인정
+        const isSeatQuery = /^[a-z]\s*-?\s*\d+$/i.test(query.trim());
+        const norm = (s) => s.toString().toLowerCase().replace(/\s+/g, '');
+        let matched;
+        if (isSeatQuery) {
+            matched = norm(librarySeats) === norm(query) || room.toLowerCase() === lowerQuery;
+        } else {
+            matched = searchFields.includes(lowerQuery);
+        }
+
+        if (matched && name && name !== '미배정') {
             let additionalNotes = [];
             if (extendedSearch && afSheetData.length > 0) {
                 const afMatches = afSheetData.filter(afRow => 
@@ -2858,6 +2866,17 @@ function performSearch(query) {
         });
     }
 
+    // 관련도 순 정렬: 이름 완전일치 > 이름 시작일치 > 이름 포함 > 기타
+    const score = (r) => {
+        const n = (r.name || '').toLowerCase();
+        const base = n.replace(/\d+$/, '');          // 끝 숫자(학생ID 번호) 제거
+        if (n === lowerQuery || base === lowerQuery) return 0;
+        if (n.startsWith(lowerQuery)) return 1;
+        if (n.includes(lowerQuery)) return 2;
+        return 3;
+    };
+    results.sort((a, b) => score(a) - score(b));
+    
     console.log('전체 검색 결과:', results.length);
     console.log('결과 상세:', results.map(r => ({name: r.name, source: r.source})));
 
