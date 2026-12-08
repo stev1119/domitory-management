@@ -1401,7 +1401,11 @@ let searchTimeout;
 await loadAFSheetData();
                 // 퇴소학생 데이터 로드 (확장 검색용)
 await loadExitedStudentsData();
-await loadNewExitedData();
+try {
+    await loadNewExitedData();
+} catch (e) {
+    console.warn('퇴소생(AC) 로드 실패, 무시하고 진행:', e);
+}
                 if (!sheetsLoaded) {
                     throw new Error('시트 데이터 로드 실패');
                 }
@@ -1865,6 +1869,88 @@ async function loadExitedStudentsData() {
         return false;
     }
 }
+
+// 퇴소생(AC) 시트 데이터 로드
+let newExitedLoadError = '';
+
+async function loadNewExitedData() {
+    const spreadsheetId = '1kws6ky4LAvhFnkcSPaegEOed3h_Uhevjes3SkIYQlMg';
+    const urls = [
+        `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=AC`,
+        `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=0`
+    ];
+
+    let csvText = '';
+    for (const url of urls) {
+        try {
+            const response = await fetch(url);
+            if (!response.ok) {
+                newExitedLoadError = `시트 호출 실패 (HTTP ${response.status}). 공유 설정을 확인하세요.`;
+                continue;
+            }
+            const text = await response.text();
+            if (text.trim().startsWith('<')) {
+                newExitedLoadError = '시트가 공개 상태가 아닙니다. "링크가 있는 모든 사용자 - 뷰어"로 공유해주세요.';
+                continue;
+            }
+            csvText = text;
+            break;
+        } catch (e) {
+            newExitedLoadError = '로드 오류: ' + e.message;
+        }
+    }
+
+    if (!csvText) return false;
+
+    const rows = parseCSV(csvText);
+    if (rows.length < 2) {
+        newExitedLoadError = '시트에 데이터가 없습니다.';
+        return false;
+    }
+
+    const col = (letters) => {
+        let n = 0;
+        for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+        return n - 1;
+    };
+    const g = (row, letters) => (row[col(letters)] || '').toString().trim();
+
+    newExitedData = [];
+    for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        const id = g(row, 'B');
+        if (!id) continue;
+
+        newExitedData.push({
+            학생ID: id,
+            이름: g(row, 'C'),          // 이름이 C열이 맞는지 확인 필요
+            학부모번호: g(row, 'D'),
+            학생번호: g(row, 'E'),
+            카드번호: g(row, 'F'),
+            라이브러리좌석번호: g(row, 'I'),
+            성별: g(row, 'J'),
+            생년월일: g(row, 'K'),
+            지역: g(row, 'L'),
+            출신고교: g(row, 'M'),
+            반: g(row, 'N'),            // 반의 실제 열 문자로 변경 필요
+            입소일: g(row, 'U'),
+            퇴원일: g(row, 'V'),
+            '1차등원일': g(row, 'W'),
+            '1차퇴원일': g(row, 'X'),
+            담임: g(row, 'AA'),
+            부담임: g(row, 'AB'),
+            장학비율: g(row, 'AE'),
+            기숙사: g(row, 'AK'),
+            그룹: g(row, 'AM')
+        });
+    }
+    newExitedLoadError = '';
+    console.log('퇴소생 시트 로드 성공:', newExitedData.length, '명');
+    return true;
+}
+
+
+        
         // 데모 데이터로 테스트하는 함수
         function tryDemoData() {
             console.log('데모 데이터로 테스트 시작...');
@@ -2569,10 +2655,13 @@ function toggleExitedMode() {
     btn.textContent = includeExited ? '🚪 퇴소생 포함 : ON' : '🚪 퇴소생 포함 : OFF';
     btn.style.background = includeExited ? 'rgba(245,158,11,0.85)' : 'rgba(255,255,255,0.15)';
 
+    if (includeExited && newExitedData.length === 0) {
+        alert('퇴소생 시트를 불러오지 못했습니다.\n' + (newExitedLoadError || '원인 불명 (새로고침 후 다시 시도해주세요)'));
+    }
+
     const q = document.getElementById('searchInput').value.trim();
     if (q.length >= 1) performSearch(q);
 }
-
 // 상담·건강·규칙 제외 토글
 function toggleHideCounsel() {
     hideCounsel = !hideCounsel;
