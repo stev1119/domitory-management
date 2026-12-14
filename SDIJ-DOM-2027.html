@@ -1634,7 +1634,7 @@ sheetsData.push(['인덱스']); // 헤더 자리 (0번 인덱스는 사용하지
 for (let i = 0; i < allData.length; i++) {
     const rawRow = allData[i] || [];
     if (rawRow.length < 2) continue;
-    const row = rawRow.slice(1, 88); // B~CJ열
+    const row = rawRow.slice(1, 90); // B~CJ열
     // B열이 기숙사번호 형식(A101 등)인 행만 포함
     if (row[0] && /^[A-Fa-f]\d/.test(row[0].trim())) {
         sheetsData.push([i + 1].concat(row));
@@ -1649,7 +1649,7 @@ for (let i = 0; i < allData.length; i++) {
                 }
                 
                 // 방법 2: Google Sheets API 방식 (올바른 범위)
-                const apiUrl = `https://sheets.googleapis.com/v4/spreadsheets/1RqPfs1VbguAP85a9uswfLeUdYVAGye6GIKr0tvg4oYc/values/yulee!B3:CJ1000?key=AIzaSyAAaDiNQC3o779j_4pzVC4ouuZr48Y-PbY`;
+                const apiUrl = `https://sheets.googleapis.com/v4/spreadsheets/1RqPfs1VbguAP85a9uswfLeUdYVAGye6GIKr0tvg4oYc/values/yulee!B3:CL1000?key=AIzaSyAAaDiNQC3o779j_4pzVC4ouuZr48Y-PbY`;
                 
                 console.log('API 방식으로 시도 중... (범위: B3:P1000)');
                 const response = await fetch(apiUrl);
@@ -3279,6 +3279,7 @@ function showNewExitedDetail(idx) {
 
     const className = row[17] || '';   // R열 반
     const mobile = row[18] || '';      // S열 휴대폰소지여부
+    const track = row[89] || '';       // CL열 계열
        // T열 호실이동내역
 
     // 열 범위에서 값이 있는 것만 모으는 함수
@@ -3356,6 +3357,7 @@ function showNewExitedDetail(idx) {
                 <div class="detail-item"><div class="detail-label">기숙사 선생님</div><div class="detail-value">${classroom}</div></div>
                 ${qColumnData ? `<div class="detail-item"><div class="detail-label">부담임선생님</div><div class="detail-value">${qColumnData}</div></div>` : ''}
                 <div class="detail-item"><div class="detail-label">반</div><div class="detail-value">${className}</div></div>
+                <div class="detail-item"><div class="detail-label">계열</div><div class="detail-value">${track}</div></div>
                 <div class="detail-item"><div class="detail-label">휴대폰 소지여부</div><div class="detail-value">${mobile}</div></div>
                 ${finalMemo ? `
                 <div class="detail-item" style="grid-column: 1 / -1;">
